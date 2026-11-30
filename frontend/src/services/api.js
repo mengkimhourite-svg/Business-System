@@ -146,7 +146,7 @@ const enrichers = {
     branch_name: nameOf(db.branches, o.branch_id),
     items_count: o.items.reduce((s, i) => s + i.qty, 0),
   }),
-  purchases: (p, db) => ({ ...p, supplier_name: nameOf(db.suppliers, p.supplier_id), items_count: p.items.reduce((s, i) => s + i.qty, 0) }),
+  purchases: (p, db) => ({ ...p, supplier_name: nameOf(db.suppliers, p.supplier_id), branch_name: nameOf(db.branches, p.branch_id), items_count: p.items.reduce((s, i) => s + i.qty, 0) }),
   expenses: (e, db) => ({ ...e, user_name: nameOf(db.users, e.user_id) }),
   stock_movements: (m, db) => {
     const p = db.products.find((x) => x.id === m.product_id);
@@ -777,6 +777,7 @@ const mockApi = {
     const purchase = {
       id,
       number: `PO-${String(5000 + id)}`,
+      branch_id: payload.branch_id ? Number(payload.branch_id) : authUser(db).branch_id ?? db.branches?.[0]?.id ?? null,
       supplier_id: Number(payload.supplier_id),
       items,
       total: round2(items.reduce((s, i) => s + i.qty * i.cost, 0)),

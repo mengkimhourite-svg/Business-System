@@ -14,9 +14,12 @@ function PurchaseFormModal({ open, onClose, onSaved }) {
   const { t } = useI18n();
   const fmt = useFormat();
   const money = fmt.money;
+  const { user, can } = useAuth();
   const toast = useToast();
-  const lookups = useLookups(open ? ["suppliers", "products"] : []);
+  const canViewBranches = can("branches.view");
+  const lookups = useLookups(open ? (canViewBranches ? ["suppliers", "products", "branches"] : ["suppliers", "products"]) : []);
   const [supplierId, setSupplierId] = useState("");
+  const [branchId, setBranchId] = useState(() => (user?.branch_id ? String(user.branch_id) : ""));
   const [expected, setExpected] = useState(toInputDate(new Date(Date.now() + 5 * 86400000)));
   const [paymentStatus, setPaymentStatus] = useState("unpaid");
   const [note, setNote] = useState("");
@@ -27,6 +30,8 @@ function PurchaseFormModal({ open, onClose, onSaved }) {
 
   const products = lookups.products || [];
   const suppliers = (lookups.suppliers || []).filter((s) => s.status === "active");
+  const branches = (lookups.branches || []).filter((b) => b.status === "active");
+  const effectiveBranchId = branchId || (user?.branch_id ? String(user.branch_id) : branches.length === 1 ? String(branches[0].id) : "");
   // Unit costs are typed in the display currency; totals are computed in the base currency
   const lineBase = (i) => (Number(i.qty) || 0) * money.toBase(i.cost);
   const total = items.reduce((s, i) => s + lineBase(i), 0);
@@ -39,6 +44,7 @@ function PurchaseFormModal({ open, onClose, onSaved }) {
 
   const reset = () => {
     setSupplierId("");
+    setBranchId(user?.branch_id ? String(user.branch_id) : "");
     setItems([{ product_id: "", qty: 1, cost: "" }]);
     setNote("");
     setErrors({});
@@ -49,6 +55,7 @@ function PurchaseFormModal({ open, onClose, onSaved }) {
     e.preventDefault();
     const errs = {};
     if (!supplierId) errs.supplier = t("validation.required");
+    if (canViewBranches && branches.length > 1 && !effectiveBranchId) errs.branch = t("validation.required");
     const valid = items.filter((i) => i.product_id && Number(i.qty) > 0);
     if (!valid.length) errs.items = t("purchases.needItems");
     setErrors(errs);
@@ -56,7 +63,7 @@ function PurchaseFormModal({ open, onClose, onSaved }) {
     setSaving(true);
     setFormError(null);
     try {
-      const created = await api.createPurchase({ supplier_id: supplierId, items: valid.map((i) => ({ ...i, cost: money.toBase(i.cost) })), expected_at: expected, payment_status: paymentStatus, note, currency: money.display, exchange_rate: money.rate });
+      const created = await api.createPurchase({ supplier_id: supplierId, branch_id: effectiveBranchId ? Number(effectiveBranchId) : undefined, items: valid.map((i) => ({ ...i, cost: money.toBase(i.cost) })), expected_at: expected, payment_status: paymentStatus, note, currency: money.display, exchange_rate: money.rate });
       toast.success(t("common.created", { item: t("purchases.item") }));
       reset();
       onSaved(created);
@@ -87,10 +94,15 @@ function PurchaseFormModal({ open, onClose, onSaved }) {
     >
       <form id="purchase-form" onSubmit={submit} noValidate className="space-y-6">
         {formError && <Alert variant="danger">{formError}</Alert>}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label={t("common.supplier")} htmlFor="po-supplier" required error={errors.supplier}>
             <Select id="po-supplier" value={supplierId} onChange={(e) => setSupplierId(e.target.value)} placeholder={t("form.selectPlaceholder")} options={suppliers.map((s) => ({ value: s.id, label: s.name }))} error={!!errors.supplier} />
           </Field>
+          {canViewBranches && branches.length > 0 && (
+            <Field label={t("common.branch")} htmlFor="po-branch" required={branches.length > 1} error={errors.branch}>
+              <Select id="po-branch" value={effectiveBranchId} onChange={(e) => setBranchId(e.target.value)} placeholder={t("form.selectPlaceholder")} options={branches.map((b) => ({ value: String(b.id), label: b.name }))} error={!!errors.branch} />
+            </Field>
+          )}
           <Field label={t("purchases.expected")} htmlFor="po-expected">
             <Input id="po-expected" type="date" value={expected} onChange={(e) => setExpected(e.target.value)} />
           </Field>
@@ -183,29 +195,46 @@ export default function PurchasesPage() {
       emptyHintKey: "purchases.emptyHint",
       icon: ShoppingBag,
       viewSize: "lg",
+      dense: true,
+      lookups: can("branches.view") ? ["branches"] : [],
       canDelete: can("purchases.delete"),
       columns: [
-        { key: "id", labelKey: "common.id", sortable: true, render: (r) => <span className="font-mono text-xs text-fg-secondary">{r.id}</span> },
+        { key: "id", labelKey: "common.id", sortable: true, width: "44px", className: "whitespace-nowrap", render: (r) => <span className="font-mono text-[11px] text-fg-secondary">{r.id}</span> },
         {
           key: "number",
           labelKey: "purchases.number",
           primary: true,
           sortable: true,
+          className: "whitespace-nowrap",
           render: (r, { fmt }) => (
             <div>
               <p className="font-medium text-fg">{r.number}</p>
-              <p className="text-xs text-fg-muted">{fmt.date(r.created_at)}</p>
+              <p className="text-[11px] text-fg-muted">{fmt.date(r.created_at)}</p>
             </div>
           ),
         },
-        { key: "supplier_name", labelKey: "common.supplier", sortable: true },
-        { key: "items_count", labelKey: "common.items", align: "right", hideOnMobile: true, render: (r) => <span className="tabular">{r.items_count}</span> },
-        { key: "total", labelKey: "common.total", sortable: true, align: "right", render: (r, { fmt }) => <span className="font-semibold tabular">{fmt.currency(r.total, { rate: r.exchange_rate })}</span> },
-        { key: "expected_at", labelKey: "purchases.expected", sortable: true, hideOnMobile: true, render: (r, { fmt }) => fmt.date(r.expected_at) },
-        { key: "payment_status", labelKey: "common.paymentStatus", align: "center", render: (r) => <StatusBadge status={r.payment_status} /> },
-        { key: "status", labelKey: "common.status", sortable: true, align: "center", render: (r) => <StatusBadge status={r.status} /> },
+        {
+          key: "supplier_name",
+          labelKey: "common.supplier",
+          sortable: true,
+          className: "whitespace-nowrap",
+          render: (r) => <span className="inline-block max-w-[140px] truncate align-bottom">{r.supplier_name || <span className="text-fg-muted">—</span>}</span>,
+        },
+        {
+          key: "branch_name",
+          labelKey: "common.branch",
+          hideOnMobile: true,
+          className: "whitespace-nowrap",
+          render: (r) => <span className="inline-block max-w-[125px] truncate align-bottom">{r.branch_name || <span className="text-fg-muted">—</span>}</span>,
+        },
+        { key: "items_count", labelKey: "common.items", align: "right", width: "54px", hideOnMobile: true, className: "whitespace-nowrap", render: (r) => <span className="tabular">{r.items_count}</span> },
+        { key: "total", labelKey: "common.total", sortable: true, align: "right", className: "whitespace-nowrap", render: (r, { fmt }) => <span className="font-semibold tabular">{fmt.currency(r.total, { rate: r.exchange_rate })}</span> },
+        { key: "expected_at", labelKey: "purchases.expected", sortable: true, hideOnMobile: true, className: "whitespace-nowrap", render: (r, { fmt }) => fmt.date(r.expected_at) },
+        { key: "payment_status", labelKey: "common.paymentStatus", align: "center", className: "whitespace-nowrap", render: (r) => <StatusBadge status={r.payment_status} /> },
+        { key: "status", labelKey: "common.status", sortable: true, align: "center", className: "whitespace-nowrap", render: (r) => <StatusBadge status={r.status} /> },
       ],
       filters: [
+        ...(can("branches.view") ? [{ key: "branch_id", labelKey: "common.branch", optionsFrom: "branches" }] : []),
         {
           key: "status",
           labelKey: "common.status",
@@ -236,6 +265,7 @@ export default function PurchasesPage() {
           </div>
           <DetailList
             items={[
+              { label: tt("common.branch"), value: row.branch_name },
               { label: tt("common.createdAt"), value: fmt.date(row.created_at) },
               { label: tt("purchases.expected"), value: fmt.date(row.expected_at) },
               { label: tt("status.received"), value: row.received_at ? fmt.date(row.received_at) : null },

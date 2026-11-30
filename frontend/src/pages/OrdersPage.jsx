@@ -112,30 +112,56 @@ export default function OrdersPage() {
       emptyHintKey: "orders.emptyHint",
       icon: ClipboardList,
       viewSize: "lg",
+      dense: true,
+      lookups: can("branches.view") ? ["branches"] : [],
       canDelete: can("orders.delete"),
       columns: [
-        { key: "id", labelKey: "common.id", sortable: true, render: (r) => <span className="font-mono text-xs text-fg-secondary">{r.id}</span> },
+        { key: "id", labelKey: "common.id", sortable: true, width: "44px", className: "whitespace-nowrap", render: (r) => <span className="font-mono text-[11px] text-fg-secondary">{r.id}</span> },
         {
           key: "number",
           labelKey: "orders.number",
           primary: true,
           sortable: true,
+          className: "whitespace-nowrap",
           render: (r, { fmt }) => (
             <div>
               <p className="font-medium text-fg">{r.number}</p>
-              <p className="text-xs text-fg-muted">{fmt.dateTime(r.created_at)}</p>
+              <p className="text-[11px] text-fg-muted">{fmt.dateTime(r.created_at)}</p>
             </div>
           ),
         },
-        { key: "customer_name", labelKey: "common.customer", render: (r) => r.customer_name || <span className="text-fg-muted">{t("customers.walkIn")}</span> },
-        { key: "items_count", labelKey: "common.items", align: "right", hideOnMobile: true, render: (r) => <span className="tabular">{r.items_count}</span> },
-        { key: "total", labelKey: "common.total", sortable: true, align: "right", render: (r, { fmt }) => <span className="font-semibold tabular">{fmt.currency(r.total, { rate: r.exchange_rate })}</span> },
-        { key: "payment_method", labelKey: "common.paymentMethod", hideOnMobile: true, render: (r) => t(PAYMENT_LABEL[r.payment_method] || "common.cash") },
-        { key: "payment_status", labelKey: "common.paymentStatus", align: "center", render: (r) => <StatusBadge status={r.payment_status} /> },
-        { key: "status", labelKey: "common.status", sortable: true, align: "center", render: (r) => <StatusBadge status={r.status} /> },
-        { key: "user_name", labelKey: "orders.soldBy", hideOnMobile: true },
+        {
+          key: "customer_name",
+          labelKey: "common.customer",
+          className: "whitespace-nowrap",
+          render: (r) => (
+            <span className="inline-block max-w-[125px] truncate align-bottom">
+              {r.customer_name || <span className="text-fg-muted">{t("customers.walkIn")}</span>}
+            </span>
+          ),
+        },
+        {
+          key: "branch_name",
+          labelKey: "common.branch",
+          hideOnMobile: true,
+          className: "whitespace-nowrap",
+          render: (r) => <span className="inline-block max-w-[115px] truncate align-bottom">{r.branch_name || <span className="text-fg-muted">—</span>}</span>,
+        },
+        { key: "items_count", labelKey: "common.items", align: "right", width: "54px", hideOnMobile: true, className: "whitespace-nowrap", render: (r) => <span className="tabular">{r.items_count}</span> },
+        { key: "total", labelKey: "common.total", sortable: true, align: "right", className: "whitespace-nowrap", render: (r, { fmt }) => <span className="font-semibold tabular">{fmt.currency(r.total, { rate: r.exchange_rate })}</span> },
+        { key: "payment_method", labelKey: "common.paymentMethod", hideOnMobile: true, className: "whitespace-nowrap", render: (r) => <span className="inline-block max-w-[100px] truncate align-bottom">{t(PAYMENT_LABEL[r.payment_method] || "common.cash")}</span> },
+        { key: "payment_status", labelKey: "common.paymentStatus", align: "center", className: "whitespace-nowrap", render: (r) => <StatusBadge status={r.payment_status} /> },
+        { key: "status", labelKey: "common.status", sortable: true, align: "center", className: "whitespace-nowrap", render: (r) => <StatusBadge status={r.status} /> },
+        {
+          key: "user_name",
+          labelKey: "orders.soldBy",
+          hideOnMobile: true,
+          className: "whitespace-nowrap",
+          render: (r) => <span className="inline-block max-w-[105px] truncate align-bottom">{r.user_name || <span className="text-fg-muted">—</span>}</span>,
+        },
       ],
       filters: [
+        ...(can("branches.view") ? [{ key: "branch_id", labelKey: "common.branch", optionsFrom: "branches" }] : []),
         {
           key: "status",
           labelKey: "common.status",

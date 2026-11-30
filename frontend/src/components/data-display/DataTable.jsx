@@ -94,7 +94,9 @@ export function DataTable({
   if (loading && data.length === 0) return view === "cards" ? <CardGridSkeleton /> : <TableSkeleton rows={skeletonRows} cols={Math.min(visible.length + 1, 6)} />;
   if (!loading && data.length === 0) return emptyState || <EmptyState title={t("common.noResults")} description={t("common.noResultsHint")} />;
 
+  const px = dense ? "px-2" : "px-4";
   const py = dense ? "py-2" : "py-3";
+  const headPy = dense ? "py-2 text-[11px]" : "py-2.5 text-xs";
 
   const renderPrimary = (row) =>
     onRowClick ? (
@@ -125,11 +127,11 @@ export function DataTable({
   );
 
   const renderTable = () => (
-    <table className="w-full min-w-[640px] border-collapse text-sm">
+    <table className={cn("w-full border-collapse", dense ? "text-xs" : "min-w-[640px] text-sm")}>
       <thead>
         <tr className="border-b border-border bg-surface-muted">
           {selectable && (
-            <th scope="col" className="w-10 px-4 py-2.5">
+            <th scope="col" className={cn(dense ? "w-8" : "w-10", headPy, px)}>
               <Checkbox checked={allSelected} indeterminate={!allSelected && someSelected} onChange={toggleAll} aria-label={t("common.selectAll")} />
             </th>
           )}
@@ -139,7 +141,7 @@ export function DataTable({
               scope="col"
               style={col.width ? { width: col.width } : undefined}
               aria-sort={sort?.key === col.key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
-              className={cn("whitespace-nowrap px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-fg-secondary", ALIGN[col.align || "left"], col.headerClassName)}
+              className={cn("whitespace-nowrap font-semibold uppercase tracking-wide text-fg-secondary", headPy, px, ALIGN[col.align || "left"], col.headerClassName)}
             >
               {col.sortable && onSortChange ? (
                 <button
@@ -164,7 +166,7 @@ export function DataTable({
             </th>
           ))}
           {actions && (
-            <th scope="col" className="w-px whitespace-nowrap px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-fg-secondary">
+            <th scope="col" className={cn("w-px whitespace-nowrap text-right font-semibold uppercase tracking-wide text-fg-secondary", headPy, px)}>
               {t("common.actions")}
             </th>
           )}
@@ -183,17 +185,17 @@ export function DataTable({
               className={cn("row-enter transition-colors", onRowClick && "cursor-pointer", selected ? "bg-primary-50/50" : isHighlighted(id) ? HIGHLIGHT : "hover:bg-surface-hover")}
             >
               {selectable && (
-                <td className={cn("px-4", py)} onClick={(e) => e.stopPropagation()}>
+                <td className={cn(px, py)} onClick={(e) => e.stopPropagation()}>
                   <Checkbox checked={selected} onChange={() => toggleOne(id)} aria-label={rowLabel(row)} />
                 </td>
               )}
               {visible.map((col) => (
-                <td key={col.key} className={cn("px-4 align-middle text-fg", py, ALIGN[col.align || "left"], col.className)}>
+                <td key={col.key} className={cn("align-middle text-fg", px, py, ALIGN[col.align || "left"], col.className)}>
                   {cellValue(col, row)}
                 </td>
               ))}
               {actions && (
-                <td className={cn("whitespace-nowrap px-3 text-right align-middle", py)} onClick={(e) => e.stopPropagation()}>
+                <td className={cn("whitespace-nowrap text-right align-middle", dense ? "px-2" : "px-3", py)} onClick={(e) => e.stopPropagation()}>
                   {actions(row)}
                 </td>
               )}
